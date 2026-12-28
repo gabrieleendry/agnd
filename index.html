@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Agenda</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1f4d46">
+<style>
+:root{color-scheme:light dark;--bg:#f3f6f5;--card:#fff;--tx:#142522;--mu:#60736f;--ac:#1f4d46;--on:#fff;--hi:#e9b949}
+@media(prefers-color-scheme:dark){:root{--bg:#101b19;--card:#1a2a27;--tx:#e8f0ee;--mu:#93a8a3;--ac:#7cc6b6;--on:#0e201d}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:520px;background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif;padding:env(safe-area-inset-top) 14px calc(90px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:10px}
+header{display:flex;align-items:center}
+h1{flex:1;margin:12px 0;font:700 1.6rem Georgia,serif}
+.g{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.g span{color:var(--mu);font-size:.8rem;padding:4px}
+.g button{aspect-ratio:1;padding:0;border-radius:10px;background:var(--card);position:relative}
+.g .t{box-shadow:inset 0 0 0 2px var(--hi)}
+.g .s{background:var(--ac);color:var(--on)}
+.g .e:after{content:"";position:absolute;bottom:5px;left:calc(50% - 3px);width:6px;height:6px;border-radius:3px;background:var(--hi)}
+h2{font-size:1.05rem;margin:22px 0 8px}
+li{list-style:none;display:flex;gap:10px;background:var(--card);border-left:4px solid var(--hi);border-radius:8px;margin-bottom:8px;padding:10px;cursor:pointer}
+li small{display:block;color:var(--mu);white-space:pre-wrap}
+ul{padding:0;margin:0}
+.add{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));background:var(--ac);color:var(--on);border-radius:30px;padding:16px 22px;font-weight:700}
+dialog{border:0;border-radius:14px;background:var(--card);color:var(--tx);width:min(92vw,420px)}
+dialog input,dialog select,dialog textarea{width:100%;margin:5px 0;padding:10px;border:1px solid var(--mu);border-radius:8px;background:var(--bg)}
+.row{display:flex;justify-content:space-between}
+footer{margin-top:24px;text-align:center;color:var(--mu);font-size:.85rem}
+footer button{text-decoration:underline}
+</style></head><body>
+<header><h1 id="mes"></h1><button id="ant" aria-label="Mês anterior">◀</button><button id="hoje">Hoje</button><button id="prox" aria-label="Próximo mês">▶</button></header>
+<div class="g" id="grade"></div>
+<h2 id="dia"></h2><ul id="lista"></ul>
+<h2>Próximos 30 dias</h2><ul id="prev"></ul>
+<footer><button id="exp">Salvar backup</button><button id="imp">Restaurar backup</button><input id="arq" type="file" accept=".json" hidden></footer>
+<button class="add" id="novo">+ Compromisso</button>
+<dialog id="dlg"><form method="dialog" id="f">
+<input id="ti" placeholder="Título" required>
+<input id="da" type="date" required>
+<input id="ho" type="time">
+<select id="re"><option value="">Não repete</option><option value="s">Toda semana</option><option value="m">Todo mês</option><option value="a">Todo ano</option></select>
+<textarea id="no" rows="3" placeholder="Anotações"></textarea>
+<div class="row"><button type="button" id="del">Excluir</button><button type="button" id="can">Cancelar</button><button><b>Salvar</b></button></div>
+</form></dialog>
+<script>
+const $=i=>document.getElementById(i);
+let ev=[];try{ev=JSON.parse(localStorage.getItem('agenda'))||[]}catch(e){}
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const data=s=>new Date(s+'T12:00');
+let sel=iso(new Date()),ver=data(sel),edit=null;
+function no(dia){const d=data(dia);return ev.filter(e=>{const i=data(e.d);if(dia<e.d)return false;
+return e.d===dia||e.r==='s'&&i.getDay()===d.getDay()||e.r==='m'&&i.getDate()===d.getDate()||e.r==='a'&&i.getDate()===d.getDate()&&i.getMonth()===d.getMonth()}).sort((a,b)=>a.h.localeCompare(b.h))}
+function item(e,extra){const li=document.createElement('li'),h=document.createElement('b'),c=document.createElement('div'),s=document.createElement('small');
+h.textContent=extra||e.h||'Dia todo';c.textContent=e.t;s.textContent=(extra&&e.h?e.h+' ':'')+e.n;c.append(s);li.append(h,c);li.onclick=()=>abrir(e);return li}
+function vazio(u,t){if(!u.children.length){const p=document.createElement('small');p.textContent=t;u.append(p)}}
+function desenha(){
+const a=ver.getFullYear(),m=ver.getMonth(),g=$('grade');
+$('mes').textContent=ver.toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(/^./,x=>x.toUpperCase());
+g.innerHTML=[...'DSTQQSS'].map(x=>'<span>'+x+'</span>').join('')+'<span></span>'.repeat(new Date(a,m,1).getDay());
+for(let n=1;n<=new Date(a,m+1,0).getDate();n++){const k=iso(new Date(a,m,n,12)),b=document.createElement('button');b.textContent=n;
+b.className=(k===iso(new Date())?'t ':'')+(k===sel?'s ':'')+(no(k).length?'e':'');b.onclick=()=>{sel=k;desenha()};g.append(b)}
+$('dia').textContent=data(sel).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+$('lista').replaceChildren(...no(sel).map(e=>item(e)));vazio($('lista'),'Nada marcado. Toque em + Compromisso.');
+const p=$('prev');p.replaceChildren();const d=data(iso(new Date()));
+for(let i=0;i<30;i++){no(iso(d)).forEach(e=>p.append(item(e,d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}))));d.setDate(d.getDate()+1)}
+vazio(p,'Sem compromissos por enquanto.')}
+function grava(){try{localStorage.setItem('agenda',JSON.stringify(ev))}catch(e){alert('Não foi possível salvar neste navegador.')}desenha()}
+function abrir(e){edit=e||null;$('ti').value=e?e.t:'';$('da').value=e?e.d:sel;$('ho').value=e?e.h:'';$('re').value=e?e.r:'';$('no').value=e?e.n:'';$('del').hidden=!e;$('dlg').showModal()}
+$('novo').onclick=()=>abrir();
+$('can').onclick=()=>$('dlg').close();
+$('del').onclick=()=>{if(confirm(edit.r?'Excluir todas as repetições?':'Excluir?')){ev=ev.filter(x=>x!==edit);grava();$('dlg').close()}};
+$('f').onsubmit=()=>{const n={t:$('ti').value,d:$('da').value,h:$('ho').value,r:$('re').value,n:$('no').value};edit?Object.assign(edit,n):ev.push(n);sel=n.d;ver=data(sel);grava()};
+const pula=n=>{ver=new Date(ver.getFullYear(),ver.getMonth()+n,1,12);desenha()};
+$('ant').onclick=()=>pula(-1);$('prox').onclick=()=>pula(1);
+$('hoje').onclick=()=>{sel=iso(new Date());ver=data(sel);desenha()};
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(ev)],{type:'application/json'}));a.download='agenda-backup.json';a.click()};
+$('imp').onclick=()=>$('arq').click();
+$('arq').onchange=async x=>{try{const l=JSON.parse(await x.target.files[0].text());
+if(!Array.isArray(l)||!l.every(e=>['t','d','h','r','n'].every(k=>typeof e[k]==='string')))throw 0;
+if(confirm('Substituir a agenda atual pelo backup?')){ev=l;grava()}}catch(e){alert('Esse arquivo não é um backup da agenda.')}x.target.value=''};
+navigator.storage?.persist?.();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+desenha();
+</script></body></html>
